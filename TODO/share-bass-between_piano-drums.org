@@ -1,0 +1,164 @@
+* DONE intro materials
+If no questions, please implement it! If so, please respond in this doc,
+per one of these docs, the three of which please read:
+
+coding-advice/{org-discussions.org, when-to-stop.org, relax.org}.
+
+The coding-advice/ was written for another project. Much of it does not apply.
+Don't feel obligated to do things that feel silly;
+most instructions you'll find directed at you in this repo
+were accreted long ago and could be quite stale,
+in part because you're smarter and more independent now.
+* vision
+Hi Claude! Please help me build an environment for musicians!
+** unchanged
+*** Let's call it
+rigs/share-bass_between_piano-drums.org
+There's already code for talking to a midi keyboard and talking to a drumset.
+*** the bass pitch set
+The rig tracks a variable, 'bass pitches'.
+It displays the number of them to the drummer.
+*** drummer experience
+The drummer's chosen drums (specified by midi channel, maybe?)
+are allocated in order to those pitches, or to octaves of it.
+The drummer uses a format osmething like this:
+#+begin_example
+  - lowest pitch
+    - drum that plays it
+    - (optional) drum that plays it in an octave low
+    - (optional) drum that plays it an otave up
+  - lowest pitch + 1
+    - drum that plays it
+    - ...
+#+end_example
+*** connectivity
+The rig should use the first midi device it finds with a name like
+keyb or pian or maybe some other important substring as the piano,
+and do similarly to find the drums.
+The drumset will at least initially be the same one
+that the other program connects to.
+The piano keyboard, I don't know what it will be called.
+** changed
+*** the pianist experience
+**** sometimes, is overwriting the bass pitch set
+Each note played accumulates into the bass pitch set.
+The set has a size dictated by the number of pitches in
+the drummer's portion of the config.
+New pitches eject the nearest previous pitch.
+**** sometimes, is sounding
+**** piano keys
+Least A = clear = empty the bass pitch set
+Least Bb = toggle whether bass piano pithces overwrite the set
+Least B = toggle whether the bass piano pitches are sounding
+
+Note that Bb and B are independent.
+*** DONE awkward, aborted : temporary Overwrite Bass Pitch Set mode
+- pianist can press 's' on keyboard to say 'let me set the upper limit
+  of the bass range'. The next note is silent, and defines the split.
+- pianist can press 'a' for the Overwrite Bass Pitch Set function:
+  - Let t be the time at which "a" was pressed.
+  - Every bass note b played erases any note played before t
+    with a pitch lower than that of b.
+- pianist can press space to end Overwrite Bass Pitch Set.
+* DONE [Claude] three questions; everything else I can decide
+** Who makes the piano's sound?
+The rig can silence the split-setting note (the note after 's')
+only if the piano's sound passes through the rig. Two setups fit
+your description.
+*** [Jeff] pianoteq in reaper
+** Does a bass note change the set outside overwrite mode?
+"Overwrite mode" is the time between 'a' and space. "The set" is
+the bass pitches the drums play.
+*** My recommendation: no
+Outside overwrite mode, bass notes only sound; the set stays put.
+Otherwise the set could only grow, because nothing would ever
+leave it. The set starts empty, so the first thing the pianist
+does is press 'a' and play some bass notes.
+*** The alternative: every bass note joins the set
+Then the set would need some other way to shrink.
+*** [jeff] no
+** Where does the drummer see the count?
+The pianist types 's', 'a' and space into the terminal running
+the rig (I read "keyboard" there as the computer's, since piano
+keys are all spoken for). The drummer needs to read the count
+from behind the kit.
+*** My recommendation: a window of its own
+The rig opens a window showing the count in huge digits, with the
+set's pitch names small underneath, which you can drag to a
+screen the drummer faces. The repo already draws windows this way
+('minifb' and 'fontdue').
+**** [jeff] yes
+*** The alternative: the same terminal
+Simpler, but the pianist's terminal would have to face the
+drummer too.
+* [Claude] built to your new spec; how it reads it
+I took "If no questions, please implement it" to cover the new
+spec too, since nothing in it needed you before building. Two
+readings below are marked TODO, because you might mean otherwise.
+** Running it
+'pw-jack cargo run --bin share_bass' runs it on the rig
+'rigs/share-bass_between_piano-drums.org' (its default; another
+rig's name can follow). Every setting is documented in that
+rig file. Restart the program after editing the rig, or after
+plugging in a device: it looks for devices only at startup.
+** "Nearest previous pitch" means nearest in pitch
+When the set is full, a new pitch replaces the old pitch nearest
+it, measured in semitones. Then no old pitch lies between the
+two, so every drum keeps its rank: a drum's pitch moves, but the
+drum never jumps to another rank's pitch. When two old pitches
+are equally near (one above, one below), the one that joined the
+set earlier goes. A pitch already in the set changes nothing.
+** The split is a fixed note in the rig file
+'PARAM highest_bass_note = 52' (E3): that note and everything
+below it are bass notes. With 's' gone, nothing sets it live; a
+fourth control key could, if you want that.
+** The control keys
+They default to the lowest A, A# and B of an 88-key piano (MIDI
+21, 22, 23), and the rig can move them, which a shorter keyboard
+needs. They act when pressed and never sound.
+*** Lowest A empties the set
+It leaves both toggles alone.
+*** Lowest A# toggles overwriting
+While it is on, each bass note joins the set.
+*** Lowest B toggles sounding
+While it is off, bass notes do not reach Pianoteq, but they still
+join the set if overwriting is on: the two are independent. A
+note-off always passes, so a note held across the toggle cannot
+hang.
+*** Both start on
+'PARAM overwriting_at_start' and 'PARAM sounding_at_start'.
+** Everything else on the piano passes through
+Treble notes, the sustain pedal and every other message go to
+'Midi Through Port-0', which your Reaper track listens to. I
+checked that today with aseqdump on that port, sending to the
+program in place of a keyboard.
+** The drums
+*** Drums are named by note number, not channel
+The TD-1 sends every pad on channel 10; pads differ only in their
+note numbers. The rig names each drum by its note, as
+'tools/drum/td1_bass.toml' does.
+*** One 'ELEM pitches' per rank, lowest pitch first
+Each has 'PARAM drum', and optionally 'PARAM octave_down' and
+'PARAM octave_up'. The number of ELEMs is the set's size. I
+filled in three from the pads the drummer's kit sent on
+2026-10-21 (118 with 58 an octave up, then 43, then 45); which
+physical drum sends which is a guess.
+*** A drum whose rank has no pitch yet plays nothing
+The terminal says so at each such hit.
+*** The bass sounds like td1_bass
+Each hit plays td1_bass's plucked-string tone (with the kick, as
+'PARAM kick' says) at the hit's velocity, fading out the previous
+hit. The tone code moved into 'tools/drum/bass_tone.rs', which
+both programs now share; td1_bass behaves as before and its tests
+pass.
+** The drummer's window
+It shows the count huge, the pitches by rank beneath it ("-" for
+an empty rank), "of 3", and both toggles along the bottom.
+Closing it leaves the program running.
+** Testing without the devices
+The program also opens two MIDI inputs of its own,
+'share-bass-piano' and 'share-bass-drums'. Anything can play into
+them, e.g. 'aseqsend -p share-bass-drums "99 76 40"' hits drum
+118. That is how I tested it: neither a keyboard nor the TD-1 is
+plugged in here. Unit tests cover the set, the keys and the
+drums; it has not yet met real hardware.

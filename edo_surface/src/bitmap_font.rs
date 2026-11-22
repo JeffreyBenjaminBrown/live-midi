@@ -140,6 +140,47 @@ pub fn text_width(text: &str) -> usize {
   }
 }
 
+/// Plot `text` at any pixel size `px` (the readouts' cells are fixed at FONT_PX), with
+/// its top-left at `(x0, y0)` and the font's own advance between glyphs: for big
+/// numerals meant to be read from across a room. Returns the width drawn.
+pub fn draw_text_px(
+  buf: &mut [u32],
+  buf_w: usize,
+  buf_h: usize,
+  text: &str,
+  x0: i32,
+  y0: i32,
+  px: f32,
+  color: u32,
+) -> i32 {
+  let ascent = font().horizontal_line_metrics(px).map_or(px, |m| m.ascent);
+  let baseline = y0 + ascent.round() as i32;
+  let mut x = x0 as f32;
+  for ch in text.chars() {
+    let (metrics, mask) = font().rasterize(ch, px);
+    let gx = (x + metrics.xmin as f32).round() as i32;
+    let gy = baseline - metrics.height as i32 - metrics.ymin;
+    for row in 0..metrics.height {
+      for col in 0..metrics.width {
+        let coverage = mask[row * metrics.width + col];
+        let (px, py) = (gx + col as i32, gy + row as i32);
+        if coverage == 0 || px < 0 || py < 0 || px as usize >= buf_w || py as usize >= buf_h {
+          continue;
+        }
+        let i = py as usize * buf_w + px as usize;
+        buf[i] = blend(buf[i], color, coverage);
+      }
+    }
+    x += metrics.advance_width;
+  }
+  (x - x0 as f32).round() as i32
+}
+
+/// The width `draw_text_px` will draw `text` at `px`, for centering it.
+pub fn text_width_px(text: &str, px: f32) -> i32 {
+  text.chars().map(|ch| font().metrics(ch, px).advance_width).sum::<f32>().round() as i32
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -265,3 +306,4 @@ mod tests {
     assert!((n - o).abs() <= 2, "baselines disagree: n={n}, o={o}");
   }
 }
+

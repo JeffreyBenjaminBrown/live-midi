@@ -1,0 +1,74 @@
+* starting it
+It is read by its own program, not by midi_pulse:
+  pw-jack cargo run --bin share_bass share-bass_between_piano-drums
+Restart it after editing this file.
+* purpose in one sentence
+The pianist's bass notes choose the bass pitch set; the drummer's
+drums play those pitches as a plucked bass (td1_bass's tone).
+* usage in 6 sentences
+There is a 'highest_bass_note' defined in this config.
+The drummer defines which drums do what via the 'ELEM pitches' items.
+The pianist uses three special 'The control keys' defined below.
+
+Each bass piano note played accumulates into the bass pitch set.
+The size of that set is the number of pitches
+defined by the 'ELEM pitches' elements of 'TABLE drums'.
+New pitches eject the nearest previous pitch.
+* design history
+[[file:../TODO/share-bass-between_piano-drums.org]]
+* configuration
+** about this config format
+This rig is written in our TOML-in-org format. The data lives in headlines titled
+"PARAM key = value" (values are ordinary TOML syntax); "TABLE name" / "ELEM name"
+headlines nest tables and array-of-table elements; any other headline just groups and
+documents; and every body (like this one) is a human note the loader ignores. Format
+reference (C-c C-o to follow): [[file:README.org]]
+** TABLE piano
+*** PARAM port_names = ["keyb", "pian", "digital", "kontrol", "launchkey", "keystation", "mpk", "nord", "kawai", "casio"]
+The piano is the first MIDI input whose name contains one of
+these, ignoring case, tried in this order. The output port and
+the drums' port are never taken for the piano. The program prints
+every port it saw, so an unknown keyboard's name can be added.
+*** PARAM output_port = "Midi Through Port-0"
+Every piano note the program lets through goes to the first MIDI
+output whose name contains this: Reaper's Pianoteq track listens
+to Midi Through Port-0.
+*** PARAM highest_bass_note = 38               # D2; guitar starts here
+Middle C is sixty.
+*** The control keys
+They never sound. Each acts when pressed.
+**** PARAM clear_key = 21                      # A0, the lowest A
+Empties the bass pitch set.
+**** PARAM overwrite_key = 22                  # A#0
+Toggles whether bass notes overwrite the set.
+**** PARAM sounding_key = 23                   # B0
+Toggles whether bass notes sound on the piano.
+*** At startup
+**** PARAM overwriting_at_start = true
+**** PARAM sounding_at_start = true
+** TABLE drums
+*** PARAM port_names = ["TD-1"]
+The drums are the first MIDI input whose name contains one of
+these, ignoring case.
+*** PARAM fade_ms = 20
+Each hit fades out the bass note before it over this many
+milliseconds (the bass is monophonic). 0 clicks.
+*** PARAM kick = true
+Whether every bass note carries a kick drum's thump under it.
+*** The drums, one ELEM per pitch, lowest pitch first
+Each drum is the MIDI note its pad sends (the TD-1 sends every
+pad on channel 10; 'aseqdump -p TD-1' shows a pad's note). The
+set holds at most as many pitches as there are ELEMs here. A drum
+whose pitch the set does not have yet plays nothing.
+
+'drum' plays the pitch; the optional 'octave_down' and
+'octave_up' play it an octave below or above. No note may appear
+twice. The notes below are the pads the drummer's kit sent on
+2026-10-21; which physical drum sends which is a guess.
+**** ELEM pitches                              # the lowest pitch
+***** PARAM drum = 118     # hit pad 118 to play the note
+***** PARAM octave_up = 58 # hit pad 118 to play the note an octave up
+**** ELEM pitches                              # the second lowest
+***** PARAM drum = 43
+**** ELEM pitches                              # the third lowest
+***** PARAM drum = 45

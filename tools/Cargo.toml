@@ -30,6 +30,10 @@ name = "td1_bass"
 path = "drum/td1_bass.rs"
 
 [[bin]]
+name = "share_bass"
+path = "drum/share_bass.rs"
+
+[[bin]]
 name = "strings_harness"
 path = "strings/strings_harness.rs"
 
@@ -40,3 +44,4 @@ edo_surface = { path = "../edo_surface" }
 serde = { version = "1", features = ["derive"] }
 toml = "0.8"
 hound = "3"
+minifb = "0.27"

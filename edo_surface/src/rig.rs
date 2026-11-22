@@ -3709,7 +3709,10 @@ mod tests {
       // reference doc ends in `_readme.org`; README.org / RUNTIME-NOTES.org are general.
       // Dotfiles too: an open+modified Emacs buffer leaves a `.#<rig>.org` lock, which
       // is a DANGLING symlink ending in `.org` -- reading it fails with ENOENT.
+      // And rigs another program reads into its own settings (tools/drum/share_bass.rs,
+      // whose own test loads it).
       if name == "softstep.toml"
+        || name == "share-bass_between_piano-drums.org"
         || name == "README.org"
         || name == "RUNTIME-NOTES.org"
         || name.ends_with("_readme.org")

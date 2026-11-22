@@ -56,6 +56,12 @@ pub fn parse_org_rig(source: &str) -> Result<Rig, String> {
   parse_rig(&text)
 }
 
+/// The data of any `.org` file in the rig format, as a TOML table, for a program that
+/// deserializes it into settings of its own rather than a [`Rig`] (share_bass).
+pub fn parse_org_table(source: &str) -> Result<toml::Table, String> {
+  build_table(source)
+}
+
 /// Build the `toml::Table` for an outline (no validation -- `parse_org_rig` does that).
 fn build_table(source: &str) -> Result<toml::Table, String> {
   let mut stack: Vec<Frame> =
